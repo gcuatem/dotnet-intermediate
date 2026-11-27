@@ -11,3 +11,7 @@
 /task2/Ticketing/Ticketing.Api/bin/Debug/net10.0
 /task2/Ticketing/Ticketing.Api/obj
 /.vscode
+/task2/Ticketing/Ticketing.Api.IntegrationTests/bin/Debug/net10.0
+/task2/Ticketing/Ticketing.Api.IntegrationTests/obj
+/task2/Ticketing/Ticketing.Api.UnitTests/bin/Debug/net10.0
+/task2/Ticketing/Ticketing.Api.UnitTests/obj
