@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
+using Ticket.WebApp.Data;
 using Ticketing.Api;
 using Ticketing.Core.Data;
 
@@ -16,14 +19,20 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
         .WithPassword("Integration_Test1!")
         .Build();
 
+    private string TicketingConnectionString => new SqlConnectionStringBuilder(_sqlContainer.GetConnectionString())
+    {
+        InitialCatalog = "TicketingDb",
+        TrustServerCertificate = true
+    }.ConnectionString;
+
     public async Task InitializeAsync()
     {
         await _sqlContainer.StartAsync();
-        _ = Server;
 
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<WebIdentityDbContext>();
         await dbContext.Database.MigrateAsync();
+        await IdentitySeeder.SeedAsync(scope.ServiceProvider);
     }
 
     public new async Task DisposeAsync()
@@ -39,7 +48,7 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = _sqlContainer.GetConnectionString()
+                ["ConnectionStrings:DefaultConnection"] = TicketingConnectionString
             });
         });
 
@@ -47,8 +56,16 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
         {
             services.RemoveAll<DbContextOptions<WebIdentityDbContext>>();
             services.AddDbContext<WebIdentityDbContext>(options => options
-                .UseSqlServer(_sqlContainer.GetConnectionString(), sql =>
+                .UseSqlServer(TicketingConnectionString, sql =>
                     sql.MigrationsAssembly("Ticketing.WebApp")));
+
+            services.RemoveAll<IDbConnection>();
+            services.AddScoped<IDbConnection>(_ =>
+            {
+                var connection = new SqlConnection(TicketingConnectionString);
+                connection.Open();
+                return connection;
+            });
         });
     }
 }
