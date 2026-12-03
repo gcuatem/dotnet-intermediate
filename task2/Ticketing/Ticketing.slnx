@@ -2,6 +2,9 @@
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
   </Folder>
+  <Project Path="Ticketing.Api.IntegrationTests/Ticketing.Api.IntegrationTests.csproj" Id="1f3c4a00-6a7f-4e77-a131-4e9716988c02" />
+  <Project Path="Ticketing.Api.UnitTests/Ticketing.Api.UnitTests.csproj" Id="e4e688af-526e-4d08-83e6-6cb48de75ad3" />
+  <Project Path="Ticketing.Api/Ticketing.Api.csproj" Id="af2534b7-f954-4a6d-96db-6fab7d409d2a" />
   <Project Path="Ticketing.Core/Ticketing.Core.csproj" />
   <Project Path="Ticketing.WebApp/Ticketing.WebApp.csproj" />
 </Solution>
