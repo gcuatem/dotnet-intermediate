@@ -33,12 +33,19 @@ public sealed class BookingController : ControllerBase
         [FromRoute(Name = "cart_id")] string cartId,
         [FromBody] AddBookingItemRequest request, CancellationToken cancellationToken)
     {
-        var booking = await _repository.AddItemAsync(
-            cartId, request.UserId, request.EventId, request.SeatId, request.PriceId);
-        EventCache.InvalidateAll(_cache);
-        var total = booking.Items.Sum(item => item.Price);
-        return Created($"/orders/carts/{booking.BookingId}",
-            new BookingStateResponse(booking.BookingId, booking.Status.ToString(), total));
+        try
+        {
+            var booking = await _repository.AddItemAsync(
+                cartId, request.UserId, request.EventId, request.SeatId, request.PriceId);
+            EventCache.InvalidateAll(_cache);
+            var total = booking.Items.Sum(item => item.Price);
+            return Created($"/orders/carts/{booking.BookingId}",
+                new BookingStateResponse(booking.BookingId, booking.Status.ToString(), total));
+        }
+        catch (InvalidOperationException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
     }
 
     [HttpPost("{bookingId}")]
@@ -58,6 +65,11 @@ public sealed class BookingController : ControllerBase
         if (string.IsNullOrWhiteSpace(userId)) return BadRequest("UserId is required.");
 
         var removed = await _repository.RemoveItemAsync(bookingId, userId, eventId, seatId);
+        if (removed)
+        {
+            EventCache.InvalidateAll(_cache);
+        }
+
         return removed ? NoContent() : NotFound();
     }
 

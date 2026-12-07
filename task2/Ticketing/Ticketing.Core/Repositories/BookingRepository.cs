@@ -16,10 +16,12 @@ internal sealed record EventSeatBookingInfo(
 public class BookingRepository : IBookingRepository
 {
     private readonly IDbConnection _connection;
+    private readonly string _concurrencyStrategy;
 
-    public BookingRepository(IDbConnection connection)
+    public BookingRepository(IDbConnection connection, string concurrencyStrategy = "Pessimistic")
     {
         _connection = connection ?? throw new ArgumentNullException(nameof(connection));
+        _concurrencyStrategy = concurrencyStrategy;
     }
 
     public async Task<Booking?> GetByIdAsync(string bookingId, string userId)
@@ -190,10 +192,20 @@ public class BookingRepository : IBookingRepository
                 throw new UnauthorizedAccessException("The booking does not belong to this user.");
             }
 
-            var eventSeat = await _connection.QuerySingleOrDefaultAsync<EventSeatBookingInfo>(BookingSqlQueries.GetEventSeat,
+            var eventSeat = await _connection.QuerySingleOrDefaultAsync<EventSeatBookingInfo>(
+                _concurrencyStrategy.Equals("Pessimistic", StringComparison.OrdinalIgnoreCase)
+                    ? BookingSqlQueries.GetEventSeatPessimistic
+                    : BookingSqlQueries.GetEventSeat,
                 new { EventId = eventId, SeatId = seatId, PriceId = priceId }, transaction);
             if (eventSeat is null) throw new InvalidOperationException("The seat is not available for this event.");
             if (eventSeat.Status != SeatStatus.Available) throw new InvalidOperationException("The seat is not available.");
+
+            if (_concurrencyStrategy.Equals("Optimistic", StringComparison.OrdinalIgnoreCase))
+            {
+                var claimed = await _connection.ExecuteAsync(BookingSqlQueries.ClaimEventSeat,
+                    new { EventSeatId = eventSeat.EventSeatId, Available = SeatStatus.Available, Locked = SeatStatus.Locked }, transaction);
+                if (claimed != 1) throw new InvalidOperationException("The seat is not available.");
+            }
 
             var existing = await _connection.ExecuteScalarAsync<int>(BookingSqlQueries.CountItem,
                 new { BookingId = bookingId, EventSeatId = eventSeat.EventSeatId }, transaction);
@@ -431,6 +443,17 @@ public static class BookingSqlQueries
         FROM EventSeats es
         INNER JOIN Prices p ON p.Id = es.PriceId
         WHERE es.EventId = @EventId AND es.SeatId = @SeatId AND es.PriceId = @PriceId;";
+
+    public const string GetEventSeatPessimistic = @"
+        SELECT es.EventSeatId, es.EventId, es.SeatId, es.PriceId, p.Price, es.Status
+        FROM EventSeats es WITH (UPDLOCK, HOLDLOCK, ROWLOCK)
+        INNER JOIN Prices p ON p.Id = es.PriceId
+        WHERE es.EventId = @EventId AND es.SeatId = @SeatId AND es.PriceId = @PriceId;";
+
+    public const string ClaimEventSeat = @"
+        UPDATE EventSeats
+        SET Status = @Locked
+        WHERE EventSeatId = @EventSeatId AND Status = @Available;";
 
     public const string GetEventSeatById = @"
         SELECT es.EventSeatId, es.EventId, es.SeatId, p.Price, es.Status

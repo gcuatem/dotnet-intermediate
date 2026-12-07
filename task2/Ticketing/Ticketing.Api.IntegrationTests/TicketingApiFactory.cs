@@ -13,9 +13,12 @@ using Ticketing.Core.Data;
 
 namespace Ticketing.Api.IntegrationTests;
 
-public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class TicketingApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly MsSqlContainer _sqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
+    protected virtual string ConcurrencyStrategy => "Pessimistic";
+    //protected virtual string ConcurrencyStrategy => "Optimistic";
+
+  private readonly MsSqlContainer _sqlContainer = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .WithPassword("Integration_Test1!")
         .Build();
 
@@ -48,7 +51,8 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
         {
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:DefaultConnection"] = TicketingConnectionString
+                ["ConnectionStrings:DefaultConnection"] = TicketingConnectionString,
+                ["Booking:ConcurrencyStrategy"] = ConcurrencyStrategy
             });
         });
 
