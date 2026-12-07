@@ -35,6 +35,8 @@ public class Program
     builder.Services.AddScoped<IEventRepository, EventRepository>();
     builder.Services.AddScoped<IBookingRepository, BookingRepository>();
     builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+    builder.Services.AddMemoryCache();
+    builder.Services.AddResponseCaching();
 
     builder.Services.AddDbContext<WebIdentityDbContext>(options =>
         options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -70,6 +72,7 @@ public class Program
 
     app.UseHttpsRedirection();
 
+    app.UseResponseCaching();
     app.UseAuthorization();
 
 

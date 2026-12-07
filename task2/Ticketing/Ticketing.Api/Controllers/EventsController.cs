@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Caching.Memory;
 
 using Ticketing.Core.Enums;
 using Ticketing.Core.Model;
@@ -9,8 +10,17 @@ namespace Ticketing.Api.Controllers;
 
 [Route("events")]
 [ApiController]
-public sealed class EventsController(IEventRepository repository) : ControllerBase
+public sealed class EventsController : ControllerBase
 {
+    private readonly IEventRepository _repository;
+    private readonly IMemoryCache? _cache;
+
+    public EventsController(IEventRepository repository, IMemoryCache? cache = null)
+    {
+        _repository = repository;
+        _cache = cache;
+    }
+
     [HttpPost]
     public async Task<ActionResult<CreateEventResponse>> Create(
         [FromBody] CreateEventRequest request, CancellationToken cancellationToken)
@@ -32,7 +42,8 @@ public sealed class EventsController(IEventRepository repository) : ControllerBa
             }).ToList()
         };
 
-        await repository.AddAsync(eventEntity);
+        await _repository.AddAsync(eventEntity);
+        EventCache.InvalidateAll(_cache);
         return Created($"/events/{eventEntity.EventId}", new CreateEventResponse(
             eventEntity.EventId,
             eventEntity.VenueId,
@@ -42,17 +53,40 @@ public sealed class EventsController(IEventRepository repository) : ControllerBa
     }
 
     [HttpGet]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<Event>>> Get(CancellationToken cancellationToken)
-        => Ok(await repository.GetAllAsync());
+    {
+        const string cacheKey = "events:all";
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out IReadOnlyList<Event>? cached))
+            return Ok(cached);
+
+        var events = (await _repository.GetAllAsync()).ToList();
+        if (_cache is not null)
+        {
+            _cache.Set(cacheKey, events, EventCache.DefaultEntryOptions);
+            EventCache.Track(_cache, cacheKey);
+        }
+        return Ok(events);
+    }
 
     [HttpGet("{eventId}/seats/available")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<EventSeatResponse>>> GetAvailableSeats(
         string eventId, CancellationToken cancellationToken)
     {
-        var eventEntity = await repository.GetByIdAsync(eventId);
+        var eventEntity = await _repository.GetByIdAsync(eventId);
         if (eventEntity is null) return NotFound();
 
-        var seats = await repository.GetAvailableSeatsByEventIdAsync(eventId);
+        var cacheKey = EventCache.AvailableSeatsKey(eventId);
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out IReadOnlyList<EventSeatListItem>? cachedSeats))
+        {
+            var cachedResponse = cachedSeats.Select(seat => new EventSeatResponse(
+                seat.SectionId, seat.SectionName, seat.SeatRow, seat.SeatNumber,
+                seat.SeatId, seat.Status, new EventSeatPriceResponse(seat.PriceId, seat.PriceName)));
+            return Ok(cachedResponse);
+        }
+
+        var seats = (await _repository.GetAvailableSeatsByEventIdAsync(eventId)).ToList();
         var response = seats.Select(seat => new EventSeatResponse(
             seat.SectionId,
             seat.SectionName,
@@ -60,18 +94,33 @@ public sealed class EventsController(IEventRepository repository) : ControllerBa
             seat.SeatNumber,
             seat.SeatId,
             seat.Status,
-            new EventSeatPriceResponse(seat.PriceId, seat.PriceName)));
+            new EventSeatPriceResponse(seat.PriceId, seat.PriceName))).ToList();
+        if (_cache is not null)
+        {
+            _cache.Set(cacheKey, seats, EventCache.DefaultEntryOptions);
+            EventCache.Track(_cache, cacheKey);
+        }
         return Ok(response);
     }
 
     [HttpGet("{eventId}/sections/{sectionId}/seats")]
+    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<EventSeatResponse>>> GetSeats(
         string eventId, string sectionId, CancellationToken cancellationToken)
     {
-        var eventEntity = await repository.GetByIdAsync(eventId);
+        var eventEntity = await _repository.GetByIdAsync(eventId);
         if (eventEntity is null) return NotFound();
 
-        var seats = await repository.GetSeatsByEventAndSectionAsync(eventId, sectionId);
+        var cacheKey = EventCache.SectionSeatsKey(eventId, sectionId);
+        if (_cache is not null && _cache.TryGetValue(cacheKey, out IReadOnlyList<EventSeatListItem>? cachedSeats))
+        {
+            var cachedResponse = cachedSeats.Select(seat => new EventSeatResponse(
+                sectionId, seat.SectionName, seat.SeatRow, seat.SeatNumber,
+                seat.SeatId, seat.Status, new EventSeatPriceResponse(seat.PriceId, seat.PriceName)));
+            return Ok(cachedResponse);
+        }
+
+        var seats = (await _repository.GetSeatsByEventAndSectionAsync(eventId, sectionId)).ToList();
         var response = seats.Select(seat => new EventSeatResponse(
             sectionId,
             seat.SectionName,
@@ -80,6 +129,11 @@ public sealed class EventsController(IEventRepository repository) : ControllerBa
             seat.SeatId,
             seat.Status,
             new EventSeatPriceResponse(seat.PriceId, seat.PriceName)));
+        if (_cache is not null)
+        {
+            _cache.Set(cacheKey, seats, EventCache.DefaultEntryOptions);
+            EventCache.Track(_cache, cacheKey);
+        }
         return Ok(response);
     }
 }
