@@ -53,7 +53,6 @@ public sealed class EventsController : ControllerBase
     }
 
     [HttpGet]
-    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<Event>>> Get(CancellationToken cancellationToken)
     {
         const string cacheKey = "events:all";
@@ -70,7 +69,6 @@ public sealed class EventsController : ControllerBase
     }
 
     [HttpGet("{eventId}/seats/available")]
-    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<EventSeatResponse>>> GetAvailableSeats(
         string eventId, CancellationToken cancellationToken)
     {
@@ -104,7 +102,6 @@ public sealed class EventsController : ControllerBase
     }
 
     [HttpGet("{eventId}/sections/{sectionId}/seats")]
-    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
     public async Task<ActionResult<IEnumerable<EventSeatResponse>>> GetSeats(
         string eventId, string sectionId, CancellationToken cancellationToken)
     {

@@ -33,7 +33,11 @@ public class Program
     builder.Services.AddScoped<IVenueRepository, VenueRepository>();
     builder.Services.AddScoped<ISectionRepository, SectionRepository>();
     builder.Services.AddScoped<IEventRepository, EventRepository>();
-    builder.Services.AddScoped<IBookingRepository, BookingRepository>();
+    var concurrencyStrategy = builder.Configuration["Booking:ConcurrencyStrategy"] ?? "Pessimistic";
+    builder.Services.AddScoped<IBookingRepository>(services =>
+        new BookingRepository(
+            services.GetRequiredService<IDbConnection>(),
+            concurrencyStrategy));
     builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
     builder.Services.AddMemoryCache();
     builder.Services.AddResponseCaching();
