@@ -7,6 +7,7 @@ using System.Data;
 using Ticket.WebApp.Data;
 using Ticketing.Core.Data;
 using Ticketing.Core.Model;
+using Ticketing.Api.Notifications;
 using Ticketing.Core.Repositories;
 
 namespace Ticketing.Api;
@@ -35,6 +36,8 @@ public class Program
     builder.Services.AddScoped<IEventRepository, EventRepository>();
     builder.Services.AddScoped<IBookingRepository, BookingRepository>();
     builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
+    builder.Services.AddScoped<INotificationService, NotificationService>();
+    builder.Services.AddSingleton<INotificationPublisher, RabbitMqNotificationPublisher>();
     builder.Services.AddMemoryCache();
     builder.Services.AddResponseCaching();
 

@@ -27,8 +27,8 @@ namespace Ticket.WebApp.Data
 
       var seedUsers = new[]
       {
-        new { Role = "EventManager", UserName = "event1", Email = "event1@gmail.com", Password = "event1", FirstName="Jerry",LastName="McGuirre" ,Address="Home",IdentificationNumber="888"},
-        new { Role = "Customer", UserName = "client1", Email = "client1@gmail.com", Password = "client1",FirstName="Bruce",LastName="Wayne" ,Address="Gotham",IdentificationNumber="777" }
+        new { Role = "EventManager", UserName = "event1", Email = "cuategus@gmail.com", Password = "event1", FirstName="Jerry",LastName="McGuirre" ,Address="Home",IdentificationNumber="888"},
+        new { Role = "Customer", UserName = "client1", Email = "gcuatem@yahoo.com.mx", Password = "client1",FirstName="Bruce",LastName="Wayne" ,Address="Gotham",IdentificationNumber="777" }
       };
 
       foreach (var seedUser in seedUsers)

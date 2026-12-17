@@ -18,34 +18,38 @@ POST {{baseUrl}}/events
 Content-Type: application/json
 
 {
-  "venueId": "5ad44f5f-cbbe-4aba-969f-7e073b28327c",
+  "venueId": "f984e1c5-4bfa-4dbe-aabb-9b89f4e4255f",
   "title": "Midnight Symphony",
   "description": "An evening of classical music",
   "eventDate": "2026-12-20T20:00:00Z",
   "seats": [
-    { "seatId": "157950cf-18e7-40b1-8bda-08bfe3afae0e", "price": 120.00 },
-    { "seatId": "dbb1e491-a77a-419a-b77e-9660317f101b", "price": 120.00 },
-    { "seatId": "58cec8e0-b370-4495-8ad7-7f0fb9edef5e", "price": 75.50 },
-    { "seatId": "8968060b-c7db-4040-bd6c-94b95e697776", "price": 75.50}
+    { "seatId": "0bee25b6-3493-449a-b74b-7eddd4eedaf5","name":"Normal", "price": 120.00 },
+    { "seatId": "c24eafbe-ea0f-4504-925a-6e9aeac5be3d","name":"Normal", "price": 120.00 },
+    { "seatId": "8edc0fd0-a9f7-4417-bbfb-cfe8cba29a3f","name":"Normal", "price": 75.50 },
+    { "seatId": "bcf9eff8-4029-47eb-b96a-2eab44eb66bc","name":"Normal", "price": 75.50}
   ]
 }
 
 ### 3. List All event seats
-GET {{baseUrl}}/events/8a90c9fa-f408-4fb5-be05-35b730b8e8fe/sections/5181642d-7f74-42c2-a95f-46ec36855135/seats
+GET {{baseUrl}}/events/504b991c-3cde-4b24-9096-e0d41113304d/sections/f5b77f16-1f77-45a3-8b45-65c990b49fd5/seats
 
 ### 3.1 List Available event seats
-GET {{baseUrl}}/events/8a90c9fa-f408-4fb5-be05-35b730b8e8fe/seats/available
+GET {{baseUrl}}/events/504b991c-3cde-4b24-9096-e0d41113304d/seats/available
 
 ### 4. Create booking with A1
-POST {{baseUrl}}/booking
+POST {{baseUrl}}/orders/carts/cart1
 Content-Type: application/json
 
 {
-  "userId": "fedf21e2-22c1-4a5f-8e84-7a7df4a9a499",
-  "eventId": "8a90c9fa-f408-4fb5-be05-35b730b8e8fe",
-  "seatId": "dbb1e491-a77a-419a-b77e-9660317f101b",
-  "price": 120.00
+  "userId": "d08ac152-2135-478c-b673-3821ff383d17",
+  "eventId": "504b991c-3cde-4b24-9096-e0d41113304d",
+  "seatId": "c24eafbe-ea0f-4504-925a-6e9aeac5be3d",
+  "priceId": "0de28846-5416-42df-b4c9-9c3bdc63fa90"
 }
+
+###Delete 
+DELETE {{baseUrl}}/orders/cart1/events/504b991c-3cde-4b24-9096-e0d41113304d/seats/c24eafbe-ea0f-4504-925a-6e9aeac5be3d/?userId=d08ac152-2135-478c-b673-3821ff383d17
+
 
 
 ### 5. Add A2 to same booking

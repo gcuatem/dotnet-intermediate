@@ -12,15 +12,15 @@ using Ticketing.Core.Data;
 namespace Ticketing.WebApp.Migrations
 {
     [DbContext(typeof(WebIdentityDbContext))]
-    [Migration("20261119175902_AddPricesAndEventSeatPriceId")]
-    partial class AddPricesAndEventSeatPriceId
+    [Migration("20261217012130_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);

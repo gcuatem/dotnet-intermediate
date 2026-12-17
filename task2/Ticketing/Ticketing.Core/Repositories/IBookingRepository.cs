@@ -15,4 +15,6 @@ public interface IBookingRepository
     Task<Booking> AddItemAsync(string bookingId, string userId, string eventId, string seatId, Guid priceId);
     Task<bool> RemoveItemAsync(string bookingId, string userId, string eventId, string seatId);
     Task<string> MarkBookedAsync(string bookingId, string userId);
+    Task<int> CountItemsById(string bookingId);
+    Task<int> DeleteBookingAsync(string bookingId);
 }

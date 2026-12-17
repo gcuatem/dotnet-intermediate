@@ -15,3 +15,9 @@
 /task2/Ticketing/Ticketing.Api.IntegrationTests/obj
 /task2/Ticketing/Ticketing.Api.UnitTests/bin/Debug/net10.0
 /task2/Ticketing/Ticketing.Api.UnitTests/obj
+/task2/Ticketing/.env
+/task2/Ticketing/Ticketing.Notification.Handler/bin
+/task2/Ticketing/Ticketing.Notification.Handler/obj
+/task2/Ticketing/Ticketing.Notifications.Contracts/bin
+/task2/Ticketing/Ticketing.Notifications.Contracts/obj
+/task2/Ticketing/.dockerignore
