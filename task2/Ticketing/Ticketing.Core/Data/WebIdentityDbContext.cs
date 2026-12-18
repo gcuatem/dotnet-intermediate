@@ -21,6 +21,7 @@ public class WebIdentityDbContext : IdentityDbContext<User>
   public DbSet<Booking> Bookings { get; set; } = null!;
   public DbSet<BookingItem> BookingItems { get; set; } = null!;
   public DbSet<Payment> Payments { get; set; } = null!;
+  public DbSet<EmailNotification> EmailNotifications { get; set; } = null!;
 
   protected override void OnModelCreating(ModelBuilder builder)
   {
@@ -36,6 +37,7 @@ public class WebIdentityDbContext : IdentityDbContext<User>
     builder.Entity<Booking>().HasKey(b => b.BookingId);
     builder.Entity<BookingItem>().HasKey(bi => bi.ItemId);
     builder.Entity<Payment>().HasKey(p => p.PaymentId);
+    builder.Entity<EmailNotification>().HasKey(notification => notification.TrackingId);
 
     builder.Entity<Payment>()
     .Property(p => p.Amount)
@@ -68,6 +70,13 @@ public class WebIdentityDbContext : IdentityDbContext<User>
         .WithMany(v => v.Sections)
         .HasForeignKey(s => s.VenueId)
         .OnDelete(DeleteBehavior.Cascade);
+
+    builder.Entity<EmailNotification>()
+        .Property(notification => notification.OrderAmount)
+        .HasColumnType("decimal(18,2)");
+
+    builder.Entity<EmailNotification>()
+        .HasIndex(notification => notification.BookingId);
 
     builder.Entity<Seat>()
         .HasOne(s => s.Section)

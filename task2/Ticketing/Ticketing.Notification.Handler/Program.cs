@@ -5,7 +5,7 @@ using Ticketing.Notification.Handler;
 var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services.AddSingleton<INotificationEmailSender, NotificationEmailSender>();
-builder.Services.AddSingleton<IBookingStatusUpdater, BookingStatusUpdater>();
+builder.Services.AddSingleton<INotificationRepository, NotificationRepository>();
 builder.Services.AddSingleton(_ => new ResiliencePipelineBuilder()
     .AddRetry(new RetryStrategyOptions
     {

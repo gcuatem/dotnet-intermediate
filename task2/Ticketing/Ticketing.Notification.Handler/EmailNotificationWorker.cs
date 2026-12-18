@@ -2,6 +2,8 @@ using System.Text.Json;
 using Polly;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using Ticketing.Core.Enums;
+using Ticketing.Core.Model;
 using Ticketing.Notifications.Contracts;
 
 namespace Ticketing.Notification.Handler;
@@ -9,7 +11,7 @@ namespace Ticketing.Notification.Handler;
 public sealed class EmailNotificationWorker(
     IConfiguration configuration,
     INotificationEmailSender emailSender,
-    IBookingStatusUpdater bookingStatusUpdater,
+    INotificationRepository notificationRepository,
     ResiliencePipeline retryPipeline,
     ILogger<EmailNotificationWorker> logger) : BackgroundService
 {
@@ -39,11 +41,29 @@ public sealed class EmailNotificationWorker(
             {
                 notification = JsonSerializer.Deserialize<EmailNotificationRequest>(delivery.Body.ToArray())
                     ?? throw new InvalidOperationException("The notification message is empty.");
-                await retryPipeline.ExecuteAsync(
-                    async (CancellationToken retryCancellationToken) =>
-                        await emailSender.SendAsync(notification, retryCancellationToken),
+                try
+                {
+                    await retryPipeline.ExecuteAsync(
+                        async (CancellationToken retryCancellationToken) =>
+                            await emailSender.SendAsync(notification, retryCancellationToken),
+                        stoppingToken);
+                }
+                catch (Exception exception)
+                {
+                    await notificationRepository.InsertAsync(
+                        ToEmailNotification(notification, NotificationStatus.Failed),
+                        stoppingToken);
+                    logger.LogError(
+                        exception,
+                        "Email notification {TrackingId} failed after retries; sending it to the dead-letter queue.",
+                        notification.TrackingId);
+                    channel.BasicNack(delivery.DeliveryTag, multiple: false, requeue: false);
+                    return;
+                }
+
+                await notificationRepository.InsertAsync(
+                    ToEmailNotification(notification, NotificationStatus.InProgress),
                     stoppingToken);
-                await bookingStatusUpdater.MarkInProgressAsync(notification.BookingId, stoppingToken);
                 channel.BasicAck(delivery.DeliveryTag, multiple: false);
                 logger.LogInformation($"Email sent to {notification.CustomerEmail}.");
           }
@@ -68,6 +88,22 @@ public sealed class EmailNotificationWorker(
         logger.LogInformation("Consuming email notifications from {Queue}.", NotificationQueueNames.EmailNotifications);
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
+
+    private static EmailNotification ToEmailNotification(
+        EmailNotificationRequest notification,
+        NotificationStatus status) => new()
+        {
+            TrackingId = notification.TrackingId,
+            BookingId = notification.BookingId,
+            OperationName = notification.OperationName,
+            Timestamp = notification.Timestamp,
+            CustomerEmail = notification.CustomerEmail,
+            CustomerName = notification.CustomerName,
+            OrderAmount = notification.OrderAmount,
+            Currency = notification.Currency,
+            OrderSummary = notification.OrderSummary,
+            Status = status
+        };
 
     private static void DeclareQueues(IModel channel)
     {
