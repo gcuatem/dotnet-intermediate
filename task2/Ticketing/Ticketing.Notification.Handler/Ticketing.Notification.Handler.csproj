@@ -8,13 +8,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.89" />
     <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.1" />
     <PackageReference Include="Polly" Version="8.6.5" />
     <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ticketing.Core\Ticketing.Core.csproj" />
     <ProjectReference Include="..\Ticketing.Notifications.Contracts\Ticketing.Notifications.Contracts.csproj" />
   </ItemGroup>
 </Project>

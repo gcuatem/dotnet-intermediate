@@ -9,6 +9,7 @@ namespace Ticketing.Notification.Handler;
 public sealed class EmailNotificationWorker(
     IConfiguration configuration,
     INotificationEmailSender emailSender,
+    IBookingStatusUpdater bookingStatusUpdater,
     ResiliencePipeline retryPipeline,
     ILogger<EmailNotificationWorker> logger) : BackgroundService
 {
@@ -42,6 +43,7 @@ public sealed class EmailNotificationWorker(
                     async (CancellationToken retryCancellationToken) =>
                         await emailSender.SendAsync(notification, retryCancellationToken),
                     stoppingToken);
+                await bookingStatusUpdater.MarkInProgressAsync(notification.BookingId, stoppingToken);
                 channel.BasicAck(delivery.DeliveryTag, multiple: false);
                 logger.LogInformation($"Email sent to {notification.CustomerEmail}.");
           }

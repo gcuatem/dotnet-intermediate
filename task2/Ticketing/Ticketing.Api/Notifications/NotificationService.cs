@@ -67,6 +67,7 @@ public sealed class NotificationService(
         await publisher.PublishAsync(
             new EmailNotificationRequest(
                 Guid.NewGuid(),
+                bookingId,
                 operationName,
                 DateTimeOffset.UtcNow,
                 customer.Email,

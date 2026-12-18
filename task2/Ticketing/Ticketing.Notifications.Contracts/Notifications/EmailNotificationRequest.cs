@@ -2,6 +2,7 @@ namespace Ticketing.Notifications.Contracts;
 
 public sealed record EmailNotificationRequest(
     Guid TrackingId,
+    string BookingId,
     string OperationName,
     DateTimeOffset Timestamp,
     string CustomerEmail,
