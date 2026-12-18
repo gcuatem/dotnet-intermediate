@@ -8,11 +8,13 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
+    <PackageReference Include="RabbitMQ.Client" Version="6.8.1" />
     <PackageReference Include="Scalar.AspNetCore" Version="3.0.1" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Ticketing.Core\Ticketing.Core.csproj" />
+    <ProjectReference Include="..\Ticketing.Notifications.Contracts\Ticketing.Notifications.Contracts.csproj" />
   </ItemGroup>
 
 </Project>

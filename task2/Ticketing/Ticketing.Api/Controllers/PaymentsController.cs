@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Ticketing.Api.Notifications;
 using Ticketing.Core.Enums;
 using Ticketing.Core.Model;
 
@@ -9,7 +10,10 @@ namespace Ticketing.Api.Controllers;
 
 [Route("payments")]
 [ApiController]
-public sealed class PaymentsController(IPaymentRepository repository, IBookingRepository bookingRepository) : ControllerBase
+public sealed class PaymentsController(
+    IPaymentRepository repository,
+    IBookingRepository bookingRepository,
+    INotificationService notifications) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<PaymentResponse>> Create(
@@ -46,7 +50,14 @@ public sealed class PaymentsController(IPaymentRepository repository, IBookingRe
         if (!await repository.CompleteAsync(paymentId)) return Conflict("Payment is not pending.");
 
         payment = await repository.GetByIdAsync(paymentId);
-        return payment is null ? NotFound() : Ok(ToResponse(payment));
+        if (payment is null) return NotFound();
+
+        await notifications.TicketSuccessfullyCheckedOutAsync(
+            payment.BookingId,
+            payment.Amount,
+            payment.Currency,
+            cancellationToken);
+        return Ok(ToResponse(payment));
     }
 
     [HttpPost("{paymentId}/failed")]

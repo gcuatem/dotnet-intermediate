@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 
+using Ticketing.Api.Notifications;
 using Ticketing.Core.Repositories;
 
 namespace Ticketing.Api.Controllers;
@@ -12,10 +13,15 @@ public sealed class BookingController : ControllerBase
 {
     private readonly IBookingRepository _repository;
     private readonly IMemoryCache? _cache;
+    private readonly INotificationService _notifications;
 
-    public BookingController(IBookingRepository repository, IMemoryCache? cache = null)
+    public BookingController(
+        IBookingRepository repository,
+        INotificationService notifications,
+        IMemoryCache? cache = null)
     {
         _repository = repository;
+        _notifications = notifications;
         _cache = cache;
     }
 
@@ -37,6 +43,7 @@ public sealed class BookingController : ControllerBase
             cartId, request.UserId, request.EventId, request.SeatId, request.PriceId);
         EventCache.InvalidateAll(_cache);
         var total = booking.Items.Sum(item => item.Price);
+        await _notifications.TicketAddedToCheckoutAsync(booking.BookingId, total, cancellationToken);
         return Created($"/orders/carts/{booking.BookingId}",
             new BookingStateResponse(booking.BookingId, booking.Status.ToString(), total));
     }
@@ -48,16 +55,22 @@ public sealed class BookingController : ControllerBase
         var booking = await _repository.AddItemAsync(bookingId, request.UserId, request.EventId, request.SeatId, request.PriceId);
         EventCache.InvalidateAll(_cache);
         var total = booking.Items.Sum(item => item.Price);
+        await _notifications.TicketAddedToCheckoutAsync(booking.BookingId, total, cancellationToken);
         return Ok(new BookingStateResponse(bookingId, booking.Status.ToString(), total));
     }
 
-    [HttpDelete("{bookingId}/events/{eventId}/seats/{seatId}")]
+    [HttpDelete("/orders/{bookingId}/events/{eventId}/seats/{seatId}")]
     public async Task<IActionResult> RemoveItem(
         string bookingId, string eventId, string seatId, [FromQuery] string userId, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(userId)) return BadRequest("UserId is required.");
 
         var removed = await _repository.RemoveItemAsync(bookingId, userId, eventId, seatId);
+        var count = await _repository.CountItemsById(bookingId);
+        if (count == 0)
+        {
+            await _repository.DeleteBookingAsync(bookingId);
+        }
         return removed ? NoContent() : NotFound();
     }
 

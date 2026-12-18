@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using Ticketing.Api.Notifications;
 using Ticketing.Api.Controllers;
 using Ticketing.Core.Enums;
 using Ticketing.Core.Model;
@@ -89,7 +90,7 @@ public sealed class ApiEndpointTests
     {
         // Arrange
         var repository = new Mock<IBookingRepository>();
-        var controller = new BookingController(repository.Object);
+        var controller = new BookingController(repository.Object, Mock.Of<INotificationService>());
 
         // Act
         var result = await controller.Get("cart-1", "", CancellationToken.None);
@@ -106,7 +107,7 @@ public sealed class ApiEndpointTests
         // Arrange
         var repository = new Mock<IBookingRepository>();
         repository.Setup(r => r.RemoveItemAsync("cart-1", "user-1", "event-1", "seat-1")).ReturnsAsync(true);
-        var controller = new BookingController(repository.Object);
+        var controller = new BookingController(repository.Object, Mock.Of<INotificationService>());
 
         // Act
         var result = await controller.RemoveItem("cart-1", "event-1", "seat-1", "user-1", CancellationToken.None);
@@ -116,13 +117,48 @@ public sealed class ApiEndpointTests
     }
 
     [Fact]
+    public async Task BookingAddItem_PublishesCheckoutNotification()
+    {
+        var priceId = Guid.NewGuid();
+        var booking = new Booking
+        {
+            BookingId = "cart-1",
+            UserId = "user-1",
+            Items = [new BookingItem { Price = 75m }]
+        };
+        var repository = new Mock<IBookingRepository>();
+        repository.Setup(r => r.AddItemAsync("cart-1", "user-1", "event-1", "seat-1", priceId))
+            .ReturnsAsync(booking);
+        var notifications = new Mock<INotificationService>();
+        var controller = new BookingController(repository.Object, notifications.Object);
+
+        await controller.AddItem(
+            "cart-1",
+            new AddBookingItemRequest
+            {
+                UserId = "user-1",
+                EventId = "event-1",
+                SeatId = "seat-1",
+                PriceId = priceId
+            },
+            CancellationToken.None);
+
+        notifications.Verify(
+            service => service.TicketAddedToCheckoutAsync("cart-1", 75m, CancellationToken.None),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task PaymentsCreate_WhenBookingMissing_ReturnsNotFound()
     {
         // Arrange
         var paymentRepository = new Mock<IPaymentRepository>();
         var bookingRepository = new Mock<IBookingRepository>();
         bookingRepository.Setup(r => r.GetByIdAsync("booking-1", "user-1")).ReturnsAsync((Booking?)null);
-        var controller = new PaymentsController(paymentRepository.Object, bookingRepository.Object);
+        var controller = new PaymentsController(
+            paymentRepository.Object,
+            bookingRepository.Object,
+            Mock.Of<INotificationService>());
         var request = new CreatePaymentRequest { UserId = "user-1", BookingId = "booking-1", Currency = "USD" };
 
         // Act
@@ -138,7 +174,10 @@ public sealed class ApiEndpointTests
         // Arrange
         var paymentRepository = new Mock<IPaymentRepository>();
         paymentRepository.Setup(r => r.GetByIdAsync("missing")).ReturnsAsync((Payment?)null);
-        var controller = new PaymentsController(paymentRepository.Object, Mock.Of<IBookingRepository>());
+        var controller = new PaymentsController(
+            paymentRepository.Object,
+            Mock.Of<IBookingRepository>(),
+            Mock.Of<INotificationService>());
 
         // Act
         var result = await controller.Complete("missing", CancellationToken.None);
@@ -153,9 +192,13 @@ public sealed class ApiEndpointTests
         // Arrange
         var payment = new Payment { PaymentId = "payment-1", BookingId = "booking-1", Amount = 75m, Currency = "USD", Status = PaymentStatus.Success };
         var paymentRepository = new Mock<IPaymentRepository>();
+        var notifications = new Mock<INotificationService>();
         paymentRepository.Setup(r => r.GetByIdAsync("payment-1")).ReturnsAsync(payment);
         paymentRepository.Setup(r => r.CompleteAsync("payment-1")).ReturnsAsync(true);
-        var controller = new PaymentsController(paymentRepository.Object, Mock.Of<IBookingRepository>());
+        var controller = new PaymentsController(
+            paymentRepository.Object,
+            Mock.Of<IBookingRepository>(),
+            notifications.Object);
 
         // Act
         var result = await controller.Complete("payment-1", CancellationToken.None);
@@ -164,5 +207,8 @@ public sealed class ApiEndpointTests
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<PaymentResponse>(ok.Value);
         Assert.Equal(PaymentStatus.Success, response.Status);
+        notifications.Verify(
+            service => service.TicketSuccessfullyCheckedOutAsync("booking-1", 75m, "USD", CancellationToken.None),
+            Times.Once);
     }
 }

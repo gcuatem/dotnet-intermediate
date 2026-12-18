@@ -9,6 +9,7 @@ using Microsoft.Data.SqlClient;
 using Testcontainers.MsSql;
 using Ticket.WebApp.Data;
 using Ticketing.Api;
+using Ticketing.Api.Notifications;
 using Ticketing.Core.Data;
 
 namespace Ticketing.Api.IntegrationTests;
@@ -54,6 +55,9 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
 
         builder.ConfigureServices(services =>
         {
+            services.RemoveAll<INotificationService>();
+            services.AddScoped<INotificationService>(_ => new TestNotificationService());
+
             services.RemoveAll<DbContextOptions<WebIdentityDbContext>>();
             services.AddDbContext<WebIdentityDbContext>(options => options
                 .UseSqlServer(TicketingConnectionString, sql =>
@@ -67,6 +71,19 @@ public sealed class TicketingApiFactory : WebApplicationFactory<Program>, IAsync
                 return connection;
             });
         });
+    }
+
+    private sealed class TestNotificationService : INotificationService
+    {
+        public Task TicketAddedToCheckoutAsync(string bookingId, decimal orderAmount, CancellationToken cancellationToken) =>
+            Task.CompletedTask;
+
+        public Task TicketSuccessfullyCheckedOutAsync(
+            string bookingId,
+            decimal orderAmount,
+            string currency,
+            CancellationToken cancellationToken) =>
+            Task.CompletedTask;
     }
 }
 

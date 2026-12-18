@@ -56,7 +56,17 @@ public class BookingRepository : IBookingRepository
         return await _connection.QueryAsync<BookingItem>(BookingSqlQueries.GetItemsByBookingId, new { BookingId = bookingId });
     }
 
-    public async Task<Booking> CreateAsync(Booking booking, IEnumerable<BookingItem> items, IDbTransaction? transaction = null)
+    public async Task<int> CountItemsById(string bookingId)
+    {
+      return await _connection.ExecuteScalarAsync<int>(BookingSqlQueries.CountItemsById, new { BookingId = bookingId});
+    }
+
+    public async Task<int> DeleteBookingAsync(string bookingId)
+    {
+      return await _connection.ExecuteScalarAsync<int>(BookingSqlQueries.DeleteBooking, new { BookingId = bookingId });
+    }
+
+  public async Task<Booking> CreateAsync(Booking booking, IEnumerable<BookingItem> items, IDbTransaction? transaction = null)
     {
         ArgumentNullException.ThrowIfNull(booking);
         ArgumentNullException.ThrowIfNull(items);
@@ -426,11 +436,15 @@ public static class BookingSqlQueries
         SELECT COUNT(*) FROM BookingItems
         WHERE BookingId = @BookingId AND EventSeatId = @EventSeatId;";
 
+    public const string CountItemsById = @"
+        SELECT COUNT(*) FROM BookingItems
+        WHERE BookingId = @BookingId;";
+
     public const string GetEventSeat = @"
-        SELECT es.EventSeatId, es.EventId, es.SeatId, es.PriceId, p.Price, es.Status
-        FROM EventSeats es
-        INNER JOIN Prices p ON p.Id = es.PriceId
-        WHERE es.EventId = @EventId AND es.SeatId = @SeatId AND es.PriceId = @PriceId;";
+          SELECT es.EventSeatId, es.EventId, es.SeatId, es.PriceId, p.Price, es.Status
+          FROM EventSeats es
+          INNER JOIN Prices p ON p.Id = es.PriceId
+          WHERE es.EventId = @EventId AND es.SeatId = @SeatId AND es.PriceId = @PriceId;";
 
     public const string GetEventSeatById = @"
         SELECT es.EventSeatId, es.EventId, es.SeatId, p.Price, es.Status
@@ -445,6 +459,10 @@ public static class BookingSqlQueries
     public const string DeleteItem = @"
         DELETE FROM BookingItems
         WHERE BookingId = @BookingId AND EventSeatId = @EventSeatId;";
+
+    public const string DeleteBooking = @"
+        DELETE FROM Bookings
+        WHERE BookingId = @BookingId;";
 
     public const string ReleaseEventSeat = @"
         UPDATE EventSeats SET Status = @Available
