@@ -41,6 +41,13 @@ public sealed class EmailNotificationWorker(
             {
                 notification = JsonSerializer.Deserialize<EmailNotificationRequest>(delivery.Body.ToArray())
                     ?? throw new InvalidOperationException("The notification message is empty.");
+
+                // Step 1: Record the notification as InProgress before attempting delivery.
+                await notificationRepository.InsertAsync(
+                    ToEmailNotification(notification, NotificationStatus.InProgress),
+                    stoppingToken);
+
+                // Step 2: Send the email, retrying transient failures through the resilience pipeline.
                 try
                 {
                     await retryPipeline.ExecuteAsync(
@@ -50,8 +57,10 @@ public sealed class EmailNotificationWorker(
                 }
                 catch (Exception exception)
                 {
-                    await notificationRepository.InsertAsync(
-                        ToEmailNotification(notification, NotificationStatus.Failed),
+                    // Step 3: If delivery fails, update the existing notification record to Failed.
+                    await notificationRepository.UpdateStatusAsync(
+                        notification.TrackingId,
+                        NotificationStatus.Failed,
                         stoppingToken);
                     logger.LogError(
                         exception,
@@ -61,9 +70,7 @@ public sealed class EmailNotificationWorker(
                     return;
                 }
 
-                await notificationRepository.InsertAsync(
-                    ToEmailNotification(notification, NotificationStatus.InProgress),
-                    stoppingToken);
+                // Step 4: Acknowledge the message only after the email was sent successfully.
                 channel.BasicAck(delivery.DeliveryTag, multiple: false);
                 logger.LogInformation($"Email sent to {notification.CustomerEmail}.");
           }

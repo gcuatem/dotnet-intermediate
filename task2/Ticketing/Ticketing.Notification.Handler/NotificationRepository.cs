@@ -1,5 +1,6 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
+using Ticketing.Core.Enums;
 using Ticketing.Core.Model;
 
 namespace Ticketing.Notification.Handler;
@@ -7,6 +8,7 @@ namespace Ticketing.Notification.Handler;
 public interface INotificationRepository
 {
     Task InsertAsync(EmailNotification notification, CancellationToken cancellationToken);
+    Task UpdateStatusAsync(Guid trackingId, NotificationStatus status, CancellationToken cancellationToken);
 }
 
 public sealed class NotificationRepository(IConfiguration configuration) : INotificationRepository
@@ -18,6 +20,12 @@ public sealed class NotificationRepository(IConfiguration configuration) : INoti
         VALUES
             (@TrackingId, @BookingId, @OperationName, @Timestamp, @CustomerEmail, @CustomerName,
              @OrderAmount, @Currency, @OrderSummary, @Status);
+        """;
+
+    private const string UpdateStatusSql = """
+        UPDATE EmailNotifications
+        SET Status = @Status
+        WHERE TrackingId = @TrackingId;
         """;
 
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection")
@@ -32,6 +40,19 @@ public sealed class NotificationRepository(IConfiguration configuration) : INoti
         await connection.ExecuteAsync(new CommandDefinition(
             InsertSql,
             notification,
+            cancellationToken: cancellationToken));
+    }
+
+    public async Task UpdateStatusAsync(
+        Guid trackingId,
+        NotificationStatus status,
+        CancellationToken cancellationToken)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await connection.ExecuteAsync(new CommandDefinition(
+            UpdateStatusSql,
+            new { TrackingId = trackingId, Status = status },
             cancellationToken: cancellationToken));
     }
 }
